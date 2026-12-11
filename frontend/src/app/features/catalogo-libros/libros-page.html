@@ -1,0 +1,109 @@
+<section aria-labelledby="books-heading">
+  <h1 id="books-heading">Catálogo de libros</h1>
+  <p>Un registro representa un título o edición identificado por ISBN.</p>
+
+  @if (notice) {
+    <p class="notice" role="status">{{ notice }}</p>
+  }
+  @if (failure) {
+    <p class="error" role="alert">{{ failure.field ? failure.field + ': ' : '' }}{{ failure.message }}</p>
+  }
+
+  <section class="panel" aria-labelledby="book-form-heading">
+    <h2 id="book-form-heading">{{ editingId === null ? 'Registrar libro' : 'Editar libro' }}</h2>
+    <form #bookForm="ngForm" (ngSubmit)="save(bookForm)">
+      <label for="book-isbn">ISBN</label>
+      <input id="book-isbn" name="isbn" [(ngModel)]="draft.isbn" required autocomplete="off"
+        [attr.aria-invalid]="failure?.field === 'isbn' ? 'true' : null"
+        [attr.aria-describedby]="failure?.field === 'isbn' ? 'book-isbn-error' : null">
+      @if (failure?.field === 'isbn') {
+        <p class="field-error" id="book-isbn-error">{{ failure.message }}</p>
+      }
+
+      <label for="book-title">Título</label>
+      <input id="book-title" name="titulo" [(ngModel)]="draft.titulo" required
+        [attr.aria-invalid]="failure?.field === 'titulo' ? 'true' : null"
+        [attr.aria-describedby]="failure?.field === 'titulo' ? 'book-title-error' : null">
+      @if (failure?.field === 'titulo') {
+        <p class="field-error" id="book-title-error">{{ failure.message }}</p>
+      }
+
+      <label for="book-author">Autor</label>
+      <input id="book-author" name="autor" [(ngModel)]="draft.autor" required
+        [attr.aria-invalid]="failure?.field === 'autor' ? 'true' : null"
+        [attr.aria-describedby]="failure?.field === 'autor' ? 'book-author-error' : null">
+      @if (failure?.field === 'autor') {
+        <p class="field-error" id="book-author-error">{{ failure.message }}</p>
+      }
+
+      <label for="book-year">Año de publicación</label>
+      <input id="book-year" name="anioPublicacion" type="number" [(ngModel)]="draft.anioPublicacion" required
+        [attr.aria-invalid]="failure?.field === 'anioPublicacion' ? 'true' : null"
+        [attr.aria-describedby]="failure?.field === 'anioPublicacion' ? 'book-year-error' : null">
+      @if (failure?.field === 'anioPublicacion') {
+        <p class="field-error" id="book-year-error">{{ failure.message }}</p>
+      }
+
+      <label for="book-publisher">Editorial (opcional)</label>
+      <input id="book-publisher" name="editorial" [(ngModel)]="draft.editorial">
+
+      <div class="actions">
+        <button type="submit" [disabled]="bookForm.invalid || saving">
+          {{ saving ? 'Guardando…' : editingId === null ? 'Crear libro' : 'Guardar cambios' }}
+        </button>
+        @if (editingId !== null) {
+          <button type="button" class="secondary" (click)="resetForm(bookForm)">Cancelar edición</button>
+        }
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="books-list-heading">
+    <h2 id="books-list-heading">Libros registrados</h2>
+    @if (loading) {
+      <p role="status">Cargando libros…</p>
+    } @else if (loadFailed) {
+      <p>No se pudo cargar el catálogo.</p>
+      <button type="button" class="secondary" (click)="loadBooks()">Reintentar carga</button>
+    } @else if (books.length === 0) {
+      <p>No hay libros registrados.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <caption>Catálogo de títulos disponibles</caption>
+          <thead><tr><th scope="col">Título</th><th scope="col">Autor</th><th scope="col">ISBN</th><th scope="col">Acciones</th></tr></thead>
+          <tbody>
+            @for (book of books; track book.id) {
+              <tr>
+                <th scope="row">{{ book.titulo }}</th>
+                <td>{{ book.autor }}</td>
+                <td>{{ book.isbn }}</td>
+                <td class="actions">
+                  <button type="button" class="secondary" (click)="showDetails(book.id)">Detalles</button>
+                  <button type="button" class="secondary" (click)="edit(book)">Editar</button>
+                  <button type="button" class="danger" (click)="delete(book)">Eliminar</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (loadingDetails) {
+    <p role="status">Cargando detalle del libro…</p>
+  }
+  @if (selectedBook) {
+    <section class="panel" aria-labelledby="book-detail-heading">
+      <h2 id="book-detail-heading">Detalle del libro</h2>
+      <dl>
+        <dt>ISBN</dt><dd>{{ selectedBook.isbn }}</dd>
+        <dt>Título</dt><dd>{{ selectedBook.titulo }}</dd>
+        <dt>Autor</dt><dd>{{ selectedBook.autor }}</dd>
+        <dt>Año de publicación</dt><dd>{{ selectedBook.anioPublicacion }}</dd>
+        <dt>Editorial</dt><dd>{{ selectedBook.editorial || '—' }}</dd>
+      </dl>
+    </section>
+  }
+</section>

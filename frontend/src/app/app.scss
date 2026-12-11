@@ -1,0 +1,41 @@
+.site-header {
+  align-items: center;
+  background: #173b35;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  justify-content: space-between;
+  padding: 1rem max(1.25rem, calc((100% - 72rem) / 2));
+}
+
+.brand {
+  color: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+nav a {
+  border-radius: 0.25rem;
+  color: inherit;
+  padding: 0.5rem 0.75rem;
+}
+
+nav a.current,
+nav a:hover {
+  background: #fff;
+  color: #173b35;
+}
+
+main {
+  margin: 2rem auto;
+  max-width: 72rem;
+  padding: 0 1.25rem;
+}

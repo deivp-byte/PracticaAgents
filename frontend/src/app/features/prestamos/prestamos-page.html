@@ -1,0 +1,113 @@
+<section aria-labelledby="loans-heading">
+  <h1 id="loans-heading">Préstamos</h1>
+  <p>Las fechas las genera el sistema. Los préstamos devueltos se conservan en el historial.</p>
+
+  @if (notice) {
+    <p class="notice" role="status">{{ notice }}</p>
+  }
+  @if (failure) {
+    <p class="error" role="alert">{{ failure.field ? failure.field + ': ' : '' }}{{ failure.message }}</p>
+  }
+
+  <section class="panel" aria-labelledby="loan-form-heading">
+    <h2 id="loan-form-heading">Registrar préstamo</h2>
+    @if (loading) {
+      <p role="status">Cargando opciones…</p>
+    } @else if (loadFailed) {
+      <p>No se pudieron cargar las opciones necesarias.</p>
+      <button type="button" class="secondary" (click)="loadData()">Reintentar carga</button>
+    } @else if (books.length === 0 || borrowers.length === 0) {
+      <p>Para registrar un préstamo debe existir al menos un libro y un prestatario.</p>
+    } @else {
+      <form #loanForm="ngForm" (ngSubmit)="create(loanForm)">
+        <label for="loan-book">Libro</label>
+        <select id="loan-book" name="libroId" [(ngModel)]="libroId" required
+          [attr.aria-invalid]="failure?.field === 'libroId' ? 'true' : null"
+          [attr.aria-describedby]="failure?.field === 'libroId' ? 'loan-book-error' : null">
+          <option value="" disabled>Selecciona un libro</option>
+          @for (book of books; track book.id) {
+            <option [value]="book.id">{{ book.titulo }} — {{ book.isbn }}</option>
+          }
+        </select>
+        @if (failure?.field === 'libroId') {
+          <p class="field-error" id="loan-book-error">{{ failure.message }}</p>
+        }
+
+        <label for="loan-borrower">Prestatario</label>
+        <select id="loan-borrower" name="prestatarioId" [(ngModel)]="prestatarioId" required
+          [attr.aria-invalid]="failure?.field === 'prestatarioId' ? 'true' : null"
+          [attr.aria-describedby]="failure?.field === 'prestatarioId' ? 'loan-borrower-error' : null">
+          <option value="" disabled>Selecciona un prestatario</option>
+          @for (borrower of borrowers; track borrower.id) {
+            <option [value]="borrower.id">{{ borrower.nombreCompleto }} — {{ borrower.correo }}</option>
+          }
+        </select>
+        @if (failure?.field === 'prestatarioId') {
+          <p class="field-error" id="loan-borrower-error">{{ failure.message }}</p>
+        }
+        <button type="submit" [disabled]="loanForm.invalid || saving">
+          {{ saving ? 'Guardando…' : 'Registrar préstamo' }}
+        </button>
+      </form>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="loans-list-heading">
+    <h2 id="loans-list-heading">Historial de préstamos</h2>
+    @if (loading) {
+      <p role="status">Cargando préstamos…</p>
+    } @else if (loadFailed) {
+      <p>No se pudo cargar el historial.</p>
+      <button type="button" class="secondary" (click)="loadData()">Reintentar carga</button>
+    } @else if (loans.length === 0) {
+      <p>No hay préstamos registrados.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <caption>Préstamos activos y devueltos</caption>
+          <thead>
+            <tr>
+              <th scope="col">Libro</th><th scope="col">Prestatario</th>
+              <th scope="col">Fecha de préstamo</th><th scope="col">Fecha de devolución</th><th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (loan of loans; track loan.id) {
+              <tr>
+                <th scope="row">{{ loan.libro.titulo }}</th>
+                <td>{{ loan.prestatario.nombreCompleto }}</td>
+                <td>{{ loan.fechaPrestamo }}</td>
+                <td>{{ loan.fechaDevolucion || 'Activo' }}</td>
+                <td class="actions">
+                  <button type="button" class="secondary" (click)="showDetails(loan.id)">Detalles</button>
+                  @if (!loan.fechaDevolucion) {
+                    <button type="button" [disabled]="returningId !== null" (click)="returnLoan(loan)">
+                      {{ returningId === loan.id ? 'Registrando devolución…' : 'Registrar devolución' }}
+                    </button>
+                  } @else {
+                    <span>Devuelto</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (loadingDetails) {
+    <p role="status">Cargando detalle del préstamo…</p>
+  }
+  @if (selectedLoan) {
+    <section class="panel" aria-labelledby="loan-detail-heading">
+      <h2 id="loan-detail-heading">Detalle del préstamo {{ selectedLoan.id }}</h2>
+      <dl>
+        <dt>Libro</dt><dd>{{ selectedLoan.libro.titulo }} ({{ selectedLoan.libro.isbn }})</dd>
+        <dt>Prestatario</dt><dd>{{ selectedLoan.prestatario.nombreCompleto }} ({{ selectedLoan.prestatario.correo }})</dd>
+        <dt>Fecha de préstamo</dt><dd>{{ selectedLoan.fechaPrestamo }}</dd>
+        <dt>Fecha de devolución</dt><dd>{{ selectedLoan.fechaDevolucion || 'Pendiente' }}</dd>
+      </dl>
+    </section>
+  }
+</section>

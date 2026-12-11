@@ -1,0 +1,205 @@
+{
+  "info": {
+    "_postman_id": "4b9d1c44-4c79-4c20-a76a-c125ed76b225",
+    "name": "Biblioteca API - CRUD y reglas de negocio",
+    "description": "Flujos de API basados en OpenSpec. Cada ejecución crea ISBN y correo únicos. Mantiene el libro, prestatario y préstamo devuelto necesarios para verificar el historial protegido; la base local se ejecuta en PostgreSQL Docker tmpfs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:18080" },
+    { "key": "runSuffix", "value": "" },
+    { "key": "bookIsbn", "value": "" },
+    { "key": "updatedBookIsbn", "value": "" },
+    { "key": "duplicateFormattedIsbn", "value": "" },
+    { "key": "cleanBookIsbn", "value": "" },
+    { "key": "borrowerEmail", "value": "" },
+    { "key": "updatedBorrowerEmail", "value": "" },
+    { "key": "cleanBorrowerEmail", "value": "" },
+    { "key": "bookId", "value": "" },
+    { "key": "borrowerId", "value": "" },
+    { "key": "loanId", "value": "" },
+    { "key": "cleanBookId", "value": "" },
+    { "key": "cleanBorrowerId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Crear libro",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+        "const suffix = Date.now().toString().slice(-7) + Math.floor(Math.random() * 1000).toString().padStart(3, '0');",
+        "pm.collectionVariables.set('runSuffix', suffix);",
+        "pm.collectionVariables.set('bookIsbn', '979' + suffix);",
+        "pm.collectionVariables.set('updatedBookIsbn', '978' + suffix);",
+        "pm.collectionVariables.set('duplicateFormattedIsbn', '978-' + suffix.slice(0, 1) + '-' + suffix.slice(1, 4) + '-' + suffix.slice(4, 8) + '-' + suffix.slice(8));",
+        "pm.collectionVariables.set('cleanBookIsbn', '977' + suffix);",
+        "pm.collectionVariables.set('borrowerEmail', 'persona.' + suffix + '@example.test');",
+        "pm.collectionVariables.set('updatedBorrowerEmail', 'actualizada.' + suffix + '@example.test');",
+        "pm.collectionVariables.set('cleanBorrowerEmail', 'limpia.' + suffix + '@example.test');"
+      ] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Crea libro con HTTP 201', () => pm.response.to.have.status(201));",
+        "pm.collectionVariables.set('bookId', String(pm.response.json().id));"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/libros", "body": { "mode": "raw", "raw": "{\"isbn\":\"{{bookIsbn}}\",\"titulo\":\"Libro de prueba\",\"autor\":\"Autora de prueba\",\"anioPublicacion\":2024,\"editorial\":\"Pruebas\"}", "options": { "raw": { "language": "json" } } } }
+    },
+    {
+      "name": "02 - Consultar libro",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/libros/{{bookId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Consulta libro con HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('Devuelve el ISBN creado', () => pm.expect(pm.response.json().isbn).to.eql(pm.collectionVariables.get('bookIsbn')));"
+      ] } }]
+    },
+    {
+      "name": "03 - Actualizar libro",
+      "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/libros/{{bookId}}", "body": { "mode": "raw", "raw": "{\"isbn\":\"{{updatedBookIsbn}}\",\"titulo\":\"Libro actualizado\",\"autor\":\"Autora actualizada\",\"anioPublicacion\":2025,\"editorial\":\"Edición actualizada\"}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Actualiza libro con HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('Persiste título e ISBN nuevos', () => { const body = pm.response.json(); pm.expect(body.titulo).to.eql('Libro actualizado'); pm.expect(body.isbn).to.eql(pm.collectionVariables.get('updatedBookIsbn')); });"
+      ] } }]
+    },
+    {
+      "name": "04 - Conflicto ISBN normalizado",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/libros", "body": { "mode": "raw", "raw": "{\"isbn\":\"{{duplicateFormattedIsbn}}\",\"titulo\":\"ISBN duplicado\",\"autor\":\"Autora\",\"anioPublicacion\":2024}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Rechaza ISBN duplicado normalizado con HTTP 409', () => pm.response.to.have.status(409));",
+        "pm.test('Conflicto incluye message', () => pm.expect(pm.response.json()).to.have.property('message'));"
+      ] } }]
+    },
+    {
+      "name": "05 - Validación ISBN inválido",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/libros", "body": { "mode": "raw", "raw": "{\"isbn\":\"no-es-isbn\",\"titulo\":\"Inválido\",\"autor\":\"Autora\",\"anioPublicacion\":2024}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Rechaza ISBN inválido con HTTP 400', () => pm.response.to.have.status(400));",
+        "pm.test('Identifica el campo isbn', () => pm.expect(pm.response.json().field).to.eql('isbn'));"
+      ] } }]
+    },
+    {
+      "name": "06 - Libro inexistente",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/libros/9223372036854775807" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Recurso inexistente devuelve HTTP 404', () => pm.response.to.have.status(404));",
+        "pm.test('Error incluye message', () => pm.expect(pm.response.json()).to.have.property('message'));"
+      ] } }]
+    },
+    {
+      "name": "07 - Crear prestatario",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestatarios", "body": { "mode": "raw", "raw": "{\"nombreCompleto\":\"Persona de prueba\",\"correo\":\"{{borrowerEmail}}\"}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Crea prestatario con HTTP 201', () => pm.response.to.have.status(201));",
+        "pm.collectionVariables.set('borrowerId', String(pm.response.json().id));"
+      ] } }]
+    },
+    {
+      "name": "08 - Consultar prestatario",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/prestatarios/{{borrowerId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Consulta prestatario con HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('Devuelve el correo creado', () => pm.expect(pm.response.json().correo).to.eql(pm.collectionVariables.get('borrowerEmail')));"
+      ] } }]
+    },
+    {
+      "name": "09 - Actualizar prestatario",
+      "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestatarios/{{borrowerId}}", "body": { "mode": "raw", "raw": "{\"nombreCompleto\":\"Persona actualizada\",\"correo\":\"{{updatedBorrowerEmail}}\"}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Actualiza prestatario con HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('Persiste el nuevo correo', () => pm.expect(pm.response.json().correo).to.eql(pm.collectionVariables.get('updatedBorrowerEmail')));"
+      ] } }]
+    },
+    {
+      "name": "10 - Conflicto correo normalizado",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestatarios", "body": { "mode": "raw", "raw": "{\"nombreCompleto\":\"Correo duplicado\",\"correo\":\"  {{updatedBorrowerEmail}}  \"}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Rechaza correo duplicado normalizado con HTTP 409', () => pm.response.to.have.status(409));"
+      ] } }]
+    },
+    {
+      "name": "11 - Validación correo inválido",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestatarios", "body": { "mode": "raw", "raw": "{\"nombreCompleto\":\"Inválido\",\"correo\":\"correo-invalido\"}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Rechaza correo inválido con HTTP 400', () => pm.response.to.have.status(400));",
+        "pm.test('Identifica el campo correo', () => pm.expect(pm.response.json().field).to.eql('correo'));"
+      ] } }]
+    },
+    {
+      "name": "12 - Crear préstamo",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestamos", "body": { "mode": "raw", "raw": "{\"libroId\":{{bookId}},\"prestatarioId\":{{borrowerId}}}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Crea préstamo con HTTP 201', () => pm.response.to.have.status(201));",
+        "pm.collectionVariables.set('loanId', String(pm.response.json().id));"
+      ] } }]
+    },
+    {
+      "name": "13 - Consultar préstamo",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/prestamos/{{loanId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Consulta préstamo con HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('Incluye fechas y referencias', () => { const body = pm.response.json(); pm.expect(body.fechaPrestamo).to.be.a('string'); pm.expect(body.libro.id).to.eql(Number(pm.collectionVariables.get('bookId'))); pm.expect(body.prestatario.id).to.eql(Number(pm.collectionVariables.get('borrowerId'))); });"
+      ] } }]
+    },
+    {
+      "name": "14 - Conflicto préstamo activo",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestamos", "body": { "mode": "raw", "raw": "{\"libroId\":{{bookId}},\"prestatarioId\":{{borrowerId}}}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Rechaza segundo préstamo activo con HTTP 409', () => pm.response.to.have.status(409));"
+      ] } }]
+    },
+    {
+      "name": "15 - Devolver préstamo",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/prestamos/{{loanId}}/devolucion" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Devuelve préstamo con HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('Conserva fecha de devolución', () => pm.expect(pm.response.json().fechaDevolucion).to.be.a('string'));"
+      ] } }]
+    },
+    {
+      "name": "16 - Conflicto devolución repetida",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/prestamos/{{loanId}}/devolucion" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Rechaza devolución repetida con HTTP 409', () => pm.response.to.have.status(409));"
+      ] } }]
+    },
+    {
+      "name": "17 - Proteger libro con historial",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/libros/{{bookId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Protege libro con historial mediante HTTP 409', () => pm.response.to.have.status(409));"
+      ] } }]
+    },
+    {
+      "name": "18 - Proteger prestatario con historial",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/prestatarios/{{borrowerId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Protege prestatario con historial mediante HTTP 409', () => pm.response.to.have.status(409));"
+      ] } }]
+    },
+    {
+      "name": "19 - Crear libro temporal para eliminación",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/libros", "body": { "mode": "raw", "raw": "{\"isbn\":\"{{cleanBookIsbn}}\",\"titulo\":\"Libro temporal\",\"autor\":\"Autora\",\"anioPublicacion\":2024}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Crea libro sin historial con HTTP 201', () => pm.response.to.have.status(201));",
+        "pm.collectionVariables.set('cleanBookId', String(pm.response.json().id));"
+      ] } }]
+    },
+    {
+      "name": "20 - Eliminar libro sin historial",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/libros/{{cleanBookId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Elimina libro sin historial con HTTP 204', () => pm.response.to.have.status(204));"
+      ] } }]
+    },
+    {
+      "name": "21 - Crear prestatario temporal para eliminación",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/api/prestatarios", "body": { "mode": "raw", "raw": "{\"nombreCompleto\":\"Persona temporal\",\"correo\":\"{{cleanBorrowerEmail}}\"}", "options": { "raw": { "language": "json" } } } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Crea prestatario sin historial con HTTP 201', () => pm.response.to.have.status(201));",
+        "pm.collectionVariables.set('cleanBorrowerId', String(pm.response.json().id));"
+      ] } }]
+    },
+    {
+      "name": "22 - Eliminar prestatario sin historial",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/prestatarios/{{cleanBorrowerId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Elimina prestatario sin historial con HTTP 204', () => pm.response.to.have.status(204));"
+      ] } }]
+    }
+  ]
+}

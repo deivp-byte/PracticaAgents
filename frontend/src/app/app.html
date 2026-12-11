@@ -1,0 +1,12 @@
+<header class="site-header">
+  <a class="brand" routerLink="/libros">Biblioteca</a>
+  <nav aria-label="Secciones principales">
+    <a routerLink="/libros" routerLinkActive="current" ariaCurrentWhenActive="page">Libros</a>
+    <a routerLink="/prestatarios" routerLinkActive="current" ariaCurrentWhenActive="page">Prestatarios</a>
+    <a routerLink="/prestamos" routerLinkActive="current" ariaCurrentWhenActive="page">Préstamos</a>
+  </nav>
+</header>
+
+<main id="contenido">
+  <router-outlet />
+</main>

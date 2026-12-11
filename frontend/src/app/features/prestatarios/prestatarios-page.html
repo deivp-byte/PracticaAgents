@@ -1,0 +1,86 @@
+<section aria-labelledby="borrowers-heading">
+  <h1 id="borrowers-heading">Prestatarios</h1>
+  <p>El correo se recorta y se compara sin distinguir mayúsculas.</p>
+
+  @if (notice) {
+    <p class="notice" role="status">{{ notice }}</p>
+  }
+  @if (failure) {
+    <p class="error" role="alert">{{ failure.field ? failure.field + ': ' : '' }}{{ failure.message }}</p>
+  }
+
+  <section class="panel" aria-labelledby="borrower-form-heading">
+    <h2 id="borrower-form-heading">{{ editingId === null ? 'Registrar prestatario' : 'Editar prestatario' }}</h2>
+    <form #borrowerForm="ngForm" (ngSubmit)="save(borrowerForm)">
+      <label for="borrower-name">Nombre completo</label>
+      <input id="borrower-name" name="nombreCompleto" [(ngModel)]="draft.nombreCompleto" required autocomplete="name"
+        [attr.aria-invalid]="failure?.field === 'nombreCompleto' ? 'true' : null"
+        [attr.aria-describedby]="failure?.field === 'nombreCompleto' ? 'borrower-name-error' : null">
+      @if (failure?.field === 'nombreCompleto') {
+        <p class="field-error" id="borrower-name-error">{{ failure.message }}</p>
+      }
+
+      <label for="borrower-email">Correo electrónico</label>
+      <input id="borrower-email" name="correo" type="email" [(ngModel)]="draft.correo" required autocomplete="email"
+        [attr.aria-invalid]="failure?.field === 'correo' ? 'true' : null"
+        [attr.aria-describedby]="failure?.field === 'correo' ? 'borrower-email-error' : null">
+      @if (failure?.field === 'correo') {
+        <p class="field-error" id="borrower-email-error">{{ failure.message }}</p>
+      }
+
+      <div class="actions">
+        <button type="submit" [disabled]="borrowerForm.invalid || saving">
+          {{ saving ? 'Guardando…' : editingId === null ? 'Crear prestatario' : 'Guardar cambios' }}
+        </button>
+        @if (editingId !== null) {
+          <button type="button" class="secondary" (click)="resetForm(borrowerForm)">Cancelar edición</button>
+        }
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="borrowers-list-heading">
+    <h2 id="borrowers-list-heading">Prestatarios registrados</h2>
+    @if (loading) {
+      <p role="status">Cargando prestatarios…</p>
+    } @else if (loadFailed) {
+      <p>No se pudo cargar la lista de prestatarios.</p>
+      <button type="button" class="secondary" (click)="loadBorrowers()">Reintentar carga</button>
+    } @else if (borrowers.length === 0) {
+      <p>No hay prestatarios registrados.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <caption>Personas registradas como prestatarias</caption>
+          <thead><tr><th scope="col">Nombre completo</th><th scope="col">Correo electrónico</th><th scope="col">Acciones</th></tr></thead>
+          <tbody>
+            @for (borrower of borrowers; track borrower.id) {
+              <tr>
+                <th scope="row">{{ borrower.nombreCompleto }}</th>
+                <td>{{ borrower.correo }}</td>
+                <td class="actions">
+                  <button type="button" class="secondary" (click)="showDetails(borrower.id)">Detalles</button>
+                  <button type="button" class="secondary" (click)="edit(borrower)">Editar</button>
+                  <button type="button" class="danger" (click)="delete(borrower)">Eliminar</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (loadingDetails) {
+    <p role="status">Cargando detalle del prestatario…</p>
+  }
+  @if (selectedBorrower) {
+    <section class="panel" aria-labelledby="borrower-detail-heading">
+      <h2 id="borrower-detail-heading">Detalle del prestatario</h2>
+      <dl>
+        <dt>Nombre completo</dt><dd>{{ selectedBorrower.nombreCompleto }}</dd>
+        <dt>Correo electrónico</dt><dd>{{ selectedBorrower.correo }}</dd>
+      </dl>
+    </section>
+  }
+</section>
